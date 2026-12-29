@@ -9,7 +9,6 @@ Our Airflow instance is hosted on `dts-int-data-p01` and can be found in `/srv/a
 The stack is composed of:
 
 - Airflow v2 ([Docker image](https://hub.docker.com/r/apache/airflow))
-- [HAProxy](https://www.haproxy.org/) to distribute HTTP requests over the stack
 - [Flower](https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/security/flower.html) workers dashboard to monitor remote workers
 
 ## Table of Contents
@@ -33,8 +32,6 @@ The stack is composed of:
     - [Update Process](#update-process)
       - [Testing a new Airflow version](#testing-a-new-airflow-version)
       - [Inserting a previous DAG run to resume incremental runs using a look-back window](#inserting-a-previous-dag-run-to-resume-incremental-runs-using-a-look-back-window)
-  - [HAProxy and SSL](#haproxy-and-ssl)
-    - [HAProxy operation](#haproxy-operation)
   - [Ideas](#ideas)
 
 ## Getting Started
@@ -113,7 +110,7 @@ exit;
 
 #### If there has been a change to the Airflow Docker image like when updating the Airflow version:
 
-The production Airflow deployment uses a second Docker compose file which provides haproxy configuration overrides. To start the production docker compose stack use you must load both files in order:
+To start the production docker compose stack:
 
 ```shell
 # dts-int-data-p01
@@ -134,7 +131,7 @@ docker compose pull;
 docker compose down;
 
 # start the Docker stack
-docker compose -f docker-compose.yaml -f docker-compose-production.yaml up -d;
+docker compose up -d;
 
 # you can watch the logs as the stack starts (ctrl + c to exit logging without affecting the stack)
 docker compose logs -f;
@@ -249,10 +246,10 @@ docker exec -it airflow-airflow-worker-1 bash
 docker compose down --volumes --remove-orphans
 ```
 
-Start the production docker compose stack with haproxy overrides:
+Start the production docker compose stack:
 
 ```shell
-docker compose -f docker-compose.yaml -f docker-compose-production.yaml up -d
+docker compose up -d
 ```
 
 ## Updating the stack
@@ -261,7 +258,6 @@ Follow these steps to update the Airflow docker step. Reasons for doing this inc
 
 - Adding new requirements to the `requirements.txt` for the local stack
 - Modifying the `Dockerfile` to upgrade the Airflow version
-- Modifying the haproxy configuration
 
 ### Update Process
 
@@ -344,24 +340,6 @@ FROM unnest(ARRAY[
   '<you DAG ID pulled from the DAG definition dag_id parameter>'
 ]) AS dag_id;
 ```
-
-## HAProxy and SSL
-
-This Airflow stack uses [HAProxy](https://www.haproxy.org/) as a reverse proxy to terminate incoming SSL/TLS connections and then to route the requests over HTTP to the appropriate backend web service. The SSL certificates are stored in the `haproxy/ssl` folder and are maintained by a `bash` script, executed monthly by `cron`. This script uses the EFF's CertBot service to renew and replace the SSL certificates used by HAProxy to secure the Airflow services.
-
-The Airflow stack contains the following web services:
-
-- The Airflow main web UI
-- The Airflow workers dashboard
-
-In local development, we don't have any special host names we can use to differentiate which back-end service a request needs to be routed to, so we do this by listening on multiple, local ports. Depending on what port you request from, the local HAProxy will pick the correct backend web service to send your request to. Local development also does not require auth for the Flower service.
-
-In production, however, we do have different host names assigned for each resource, so we're able to listen on a single port. Based on the hostname specified in the HTTP header which available to HAProxy after terminating the SSL connection, the proxy is able to pick which backend to route the request to. Production does require auth for the Flower service, and the username and password is set in `docker-compose.yaml` where it reuses the Airflow username and password set in the stack's environment variables.
-
-### HAProxy operation
-
-- The service needs to be restarted when the SSL certificates are rotated. This is normally handled by the automated renewal scripts.
-- The service can be restarted independently of the rest of the stack if needed, as well. This can be done using `docker compose stop haproxy; docker compose build haproxy; docker compose up -d haproxy;` or similar, for example.
 
 ## Ideas
 
