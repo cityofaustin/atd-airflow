@@ -61,7 +61,7 @@ publishes them to PostgREST and Socrata EDP (resource_id 'pf4n-4rq3')
 
 
 @dag(
-    dag_id="atd_data_tracker_signal_retiming",
+    dag_id="data_tracker_signal_retiming",
     description="Load Signal Retiming from Knack to Postgres to Socrata",
     default_args=DEFAULT_ARGS,
     schedule="29 01 * * *" if DEPLOYMENT_ENVIRONMENT == "production" else None,
@@ -72,12 +72,12 @@ publishes them to PostgREST and Socrata EDP (resource_id 'pf4n-4rq3')
             "production",
             type="string",
             title="Docker image tag",
-            description="Tag of atddocker/atd-knack-services to run. Use 'local' for a locally built image.",
+            description="Tag of atddocker/atd-knack-services to run. To run a locally built image, match the tag used in your docker build command, ex: local.",
         ),
     },
     doc_md=DAG_DOC_MD,
 )
-def atd_knack_signal_retiming():
+def knack_signal_retiming():
     docker_image = "atddocker/atd-knack-services:{{ params.docker_image_tag }}"
     app_name = "data-tracker"
     container = "view_5061"
@@ -87,7 +87,7 @@ def atd_knack_signal_retiming():
     env_vars = get_env_vars_task(REQUIRED_SECRETS)
 
     to_postgrest = DockerOperator(
-        task_id="atd_signal_retiming_to_postgrest",
+        task_id="knack_signal_retiming_to_postgrest",
         image=docker_image,
         auto_remove="force",
         command=f"./atd-knack-services/services/records_to_postgrest.py -a {app_name} -c {container} {date_filter_arg}",
@@ -97,7 +97,7 @@ def atd_knack_signal_retiming():
     )
 
     to_socrata = DockerOperator(
-        task_id="atd_signal_retiming_to_socrata",
+        task_id="knack_signal_retiming_to_socrata",
         image=docker_image,
         auto_remove="force",
         command=f"./atd-knack-services/services/records_to_socrata.py -a {app_name} -c {container} {date_filter_arg}",
@@ -109,4 +109,4 @@ def atd_knack_signal_retiming():
     date_filter_arg >> to_postgrest >> to_socrata
 
 
-atd_knack_signal_retiming()
+knack_signal_retiming()
