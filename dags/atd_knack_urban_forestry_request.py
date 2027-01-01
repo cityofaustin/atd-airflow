@@ -61,7 +61,7 @@ publishes them to PostgREST and Socrata EDP (resource_id '8rrk-9juz')
 
 
 @dag(
-    dag_id="atd_knack_urban_forestry_requests",
+    dag_id="knack_urban_forestry_requests",
     description="Load Urban Forestry requests from Knack to Postgres to Socrata",
     default_args=DEFAULT_ARGS,
     schedule="09 01 * * *" if DEPLOYMENT_ENVIRONMENT == "production" else None,
@@ -77,7 +77,7 @@ publishes them to PostgREST and Socrata EDP (resource_id '8rrk-9juz')
     },
     doc_md=DAG_DOC_MD,
 )
-def atd_knack_uf_requests():
+def knack_uf_requests():
     docker_image = "atddocker/atd-knack-services:{{ params.docker_image_tag }}"
     app_name = "urban-forestry"
     container = "view_331"
@@ -87,7 +87,7 @@ def atd_knack_uf_requests():
     env_vars = get_env_vars_task(REQUIRED_SECRETS)
 
     to_postgrest = DockerOperator(
-        task_id="atd_knack_urban_forestry_requests_to_postgrest",
+        task_id="knack_urban_forestry_requests_to_postgrest",
         image=docker_image,
         auto_remove="force",
         command=f"./atd-knack-services/services/records_to_postgrest.py -a {app_name} -c {container} {date_filter_arg}",
@@ -97,7 +97,7 @@ def atd_knack_uf_requests():
     )
 
     to_socrata = DockerOperator(
-        task_id="atd_knack_urban_forestry_requests_to_socrata",
+        task_id="knack_urban_forestry_requests_to_socrata",
         image=docker_image,
         auto_remove="force",
         command=f"./atd-knack-services/services/records_to_socrata.py -a {app_name} -c {container} {date_filter_arg}",
@@ -109,4 +109,4 @@ def atd_knack_uf_requests():
     date_filter_arg >> to_postgrest >> to_socrata
 
 
-atd_knack_uf_requests()
+knack_uf_requests()
